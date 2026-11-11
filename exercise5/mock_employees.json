@@ -1,0 +1,17 @@
+{
+  "1001": {
+    "employee_id": "1001",
+    "name": "John Doe",
+    "department": "IT"
+  },
+  "1002": {
+    "employee_id": "1002",
+    "name": "Maria Chen",
+    "department": "Finance"
+  },
+  "1003": {
+    "employee_id": "1003",
+    "name": "Luis Ramirez",
+    "department": "HR"
+  }
+}

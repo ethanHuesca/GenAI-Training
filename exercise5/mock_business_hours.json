@@ -1,0 +1,10 @@
+{
+  "it_helpdesk": {
+    "service": "IT Helpdesk",
+    "hours": "Mon-Fri 08:00-18:00"
+  },
+  "hr_office": {
+    "service": "HR Office",
+    "hours": "Mon-Fri 09:00-17:00"
+  }
+}

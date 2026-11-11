@@ -1,0 +1,14 @@
+{
+  "monterrey": {
+    "city": "Monterrey",
+    "temperature_c": 30
+  },
+  "mexico city": {
+    "city": "Mexico City",
+    "temperature_c": 22
+  },
+  "guadalajara": {
+    "city": "Guadalajara",
+    "temperature_c": 27
+  }
+}

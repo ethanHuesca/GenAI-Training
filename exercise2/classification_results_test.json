@@ -1,0 +1,22 @@
+[
+  {
+    "document_name": "sample_01.txt",
+    "category": "Finance & Expenses",
+    "sub_category": "Budget planning"
+  },
+  {
+    "document_name": "sample_02.txt",
+    "category": "Sports/Leagues",
+    "sub_category": "Soccer / MLS"
+  },
+  {
+    "document_name": "sample_03.txt",
+    "category": "Academic",
+    "sub_category": "Geography"
+  },
+  {
+    "document_name": "sample_04.txt",
+    "category": "Marketing & Promotion",
+    "sub_category": "Discount - Offer"
+  }
+]

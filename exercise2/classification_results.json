@@ -1,0 +1,152 @@
+[
+  {
+    "document_name": "academic_business_1.txt",
+    "category": "Academic",
+    "sub_category": "Business"
+  },
+  {
+    "document_name": "academic_ethics_1.txt",
+    "category": "Academic",
+    "sub_category": "Business"
+  },
+  {
+    "document_name": "academic_geography_1.txt",
+    "category": "Academic",
+    "sub_category": "Geography"
+  },
+  {
+    "document_name": "academic_history_1.txt",
+    "category": "Academic",
+    "sub_category": "History"
+  },
+  {
+    "document_name": "academic_history_2.txt",
+    "category": "Academic",
+    "sub_category": "History"
+  },
+  {
+    "document_name": "finance_budget_planning_1.txt",
+    "category": "Finance & Expenses",
+    "sub_category": "Budget planning"
+  },
+  {
+    "document_name": "finance_business_expenses_1.txt",
+    "category": "Finance & Expenses",
+    "sub_category": "Business expenses"
+  },
+  {
+    "document_name": "finance_business_expenses_2.txt",
+    "category": "Finance & Expenses",
+    "sub_category": "Business expenses"
+  },
+  {
+    "document_name": "finance_personal_expenses_1.txt",
+    "category": "Finance & Expenses",
+    "sub_category": "Personal expenses"
+  },
+  {
+    "document_name": "finance_travel_expenses_1.txt",
+    "category": "Finance & Expenses",
+    "sub_category": "Business expenses"
+  },
+  {
+    "document_name": "marketing_brand_awareness_1.txt",
+    "category": "Marketing & Promotion",
+    "sub_category": "Brand awareness"
+  },
+  {
+    "document_name": "marketing_brand_awareness_2.txt",
+    "category": "Marketing & Promotion",
+    "sub_category": "Brand awareness"
+  },
+  {
+    "document_name": "marketing_discount_offer_1.txt",
+    "category": "Marketing & Promotion",
+    "sub_category": "Discount - Offer"
+  },
+  {
+    "document_name": "marketing_product_promo_1.txt",
+    "category": "Marketing & Promotion",
+    "sub_category": "Product Promotion"
+  },
+  {
+    "document_name": "marketing_service_promo_1.txt",
+    "category": "Marketing & Promotion",
+    "sub_category": "Service Promotion"
+  },
+  {
+    "document_name": "review_negative_1.txt",
+    "category": "Reviews",
+    "sub_category": "Negative"
+  },
+  {
+    "document_name": "review_negative_2.txt",
+    "category": "Reviews",
+    "sub_category": "Negative"
+  },
+  {
+    "document_name": "review_neutral_1.txt",
+    "category": "Reviews",
+    "sub_category": "Neutral"
+  },
+  {
+    "document_name": "review_neutral_2.txt",
+    "category": "Reviews",
+    "sub_category": "Neutral"
+  },
+  {
+    "document_name": "review_positive_1.txt",
+    "category": "Reviews",
+    "sub_category": "Positive"
+  },
+  {
+    "document_name": "review_positive_2.txt",
+    "category": "Reviews",
+    "sub_category": "Positive"
+  },
+  {
+    "document_name": "review_positive_3.txt",
+    "category": "Reviews",
+    "sub_category": "Positive"
+  },
+  {
+    "document_name": "sports_basketball_1.txt",
+    "category": "Sports/Leagues",
+    "sub_category": "American Football / NFL"
+  },
+  {
+    "document_name": "sports_basketball_2.txt",
+    "category": "Sports/Leagues",
+    "sub_category": "American Football / NFL"
+  },
+  {
+    "document_name": "sports_hockey_1.txt",
+    "category": "Sports/Leagues",
+    "sub_category": "Hockey / NHL"
+  },
+  {
+    "document_name": "sports_hockey_2.txt",
+    "category": "Sports/Leagues",
+    "sub_category": "Hockey / NHL"
+  },
+  {
+    "document_name": "sports_nfl_1.txt",
+    "category": "Sports/Leagues",
+    "sub_category": "American Football / NFL"
+  },
+  {
+    "document_name": "sports_soccer_1.txt",
+    "category": "Sports/Leagues",
+    "sub_category": "Soccer / MLS"
+  },
+  {
+    "document_name": "sports_wnba_1.txt",
+    "category": "Sports/Leagues",
+    "sub_category": "Women Basketball / WNBA"
+  },
+  {
+    "document_name": "sports_wnba_2.txt",
+    "category": "Sports/Leagues",
+    "sub_category": "Women Basketball / WNBA"
+  }
+]

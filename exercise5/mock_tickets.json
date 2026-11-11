@@ -1,0 +1,17 @@
+{
+  "INC-12345": {
+    "ticket_id": "INC-12345",
+    "status": "In Progress",
+    "priority": "High"
+  },
+  "INC-12346": {
+    "ticket_id": "INC-12346",
+    "status": "Resolved",
+    "priority": "Low"
+  },
+  "INC-12347": {
+    "ticket_id": "INC-12347",
+    "status": "Open",
+    "priority": "Medium"
+  }
+}
