@@ -57,6 +57,26 @@ requests that have already been submitted.
    "How many open tickets does Project Phoenix have?", "Which employee has the most
    open tickets?", or "What is the most urgent ticket?" It does not query live
    company records or permit database updates.
+7. **Supervised SQL & RAG workflow:** similar sources to Exercise 6, but with human
+   review before SQL runs and before an answer is delivered. Choose Approve, Edit & run,
+   Reject, or Redirect at the SQL review panel; then Accept or Revise the drafted answer.
+   The question box is disabled while a review decision is pending. Exercise 7 uses its
+   own `exercise7.db` and `exercise7/.env`; its RAG path reuses Exercise 3's index.
+   If `exercise7/.env` is absent, it falls back to the local `exercise2/.env` for Groq settings.
+
+When Exercise 7 starts from the GUI, its worker automatically starts the local API
+on an available loopback port. Questions use `/chat`, review decisions use `/resume`,
+and the same thread ID is retained until **New conversation** is selected. No separate
+terminal is required. The API can also be started independently for testing:
+
+```powershell
+cd exercise7
+python api.py
+```
+
+When started independently, the API listens on `http://127.0.0.1:8000`. It provides
+`POST /chat`, `POST /resume`, and `GET /state/{thread_id}`. An independently started
+server has separate in-memory conversations from the GUI worker's API.
 
 The console sends input to Python scripts, not to a PowerShell or operating-system
 shell. Multiline text is preserved for recognized question handlers. New exercises with a

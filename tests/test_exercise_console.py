@@ -15,6 +15,31 @@ from exercise_runner import Exercise, discover_exercises
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def write_exercise7_api_fixture(directory):
+    (directory / "api.py").write_text(
+        "import json\n"
+        "from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer\n"
+        "class Handler(BaseHTTPRequestHandler):\n"
+        "    def do_POST(self):\n"
+        "        body = json.loads(self.rfile.read(int(self.headers['Content-Length'])))\n"
+        "        if self.path == '/chat':\n"
+        "            result = {'status': 'interrupted', 'interrupt': {'type': 'approve_sql', 'sql': 'SELECT 1', 'allowed_decisions': ['approve', 'edit', 'reject', 'redirect']}}\n"
+        "        elif body['decision'] == 'approve':\n"
+        "            result = {'status': 'interrupted', 'interrupt': {'type': 'review_answer', 'draft_answer': 'Mock accepted answer', 'allowed_decisions': ['accept', 'revise']}}\n"
+        "        else:\n"
+        "            result = {'status': 'completed', 'final_response': 'Approved answer'}\n"
+        "        result['thread_id'] = body['thread_id']\n"
+        "        data = json.dumps(result).encode()\n"
+        "        self.send_response(200)\n"
+        "        self.send_header('Content-Length', str(len(data)))\n"
+        "        self.end_headers()\n"
+        "        self.wfile.write(data)\n"
+        "def create_server(port=0):\n"
+        "    return ThreadingHTTPServer(('127.0.0.1', port), Handler)\n",
+        encoding="utf-8",
+    )
+
+
 class ConsoleTests(unittest.TestCase):
     def test_worker_preserves_multiline_and_repeated_questions(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -81,6 +106,7 @@ class ConsoleTests(unittest.TestCase):
             "exercise4": "Ask:",
             "exercise5": "Ask:",
             "exercise6": "Ask:",
+            "exercise7": "Ask:",
         }
         removed_phrases = (
             "I don't know",
@@ -211,6 +237,167 @@ class ConsoleTests(unittest.TestCase):
         self.assertFalse(app.exception)
         self.assertTrue(any("chat-row user" in item.value for item in app.markdown))
         self.assertTrue(any("chat-row assistant" in item.value for item in app.markdown))
+
+    def test_worker_resumes_exercise7_interruption(self):
+        with tempfile.TemporaryDirectory() as directory:
+            script = Path(directory) / "seventh_activity.py"
+            script.write_text("", encoding="utf-8")
+            write_exercise7_api_fixture(Path(directory))
+            commands = (
+                json.dumps({"question": "Show a record"})
+                + "\n"
+                + json.dumps({"action": "resume", "decision": {"decision": "approve"}})
+                + "\n"
+                + json.dumps({"action": "resume", "decision": {"decision": "accept"}})
+                + "\nexit\n"
+            )
+            result = subprocess.run(
+                [sys.executable, "-u", str(ROOT / "exercise_console_worker.py"), str(script), "exercise7_question"],
+                input=commands,
+                capture_output=True,
+                text=True,
+                timeout=10,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn('"status": "interrupted"', result.stdout)
+            self.assertIn('"type": "review_answer"', result.stdout)
+            self.assertIn('"status": "completed"', result.stdout)
+            self.assertIn('"final_response": "Approved answer"', result.stdout)
+
+    def test_worker_new_conversation_changes_thread_id(self):
+        with tempfile.TemporaryDirectory() as directory:
+            script = Path(directory) / "seventh_activity.py"
+            script.write_text("", encoding="utf-8")
+            write_exercise7_api_fixture(Path(directory))
+            commands = "\n".join([
+                json.dumps({"question": "First conversation"}),
+                json.dumps({"action": "new_conversation"}),
+                json.dumps({"question": "Second conversation"}),
+                "exit",
+                "",
+            ])
+            result = subprocess.run(
+                [sys.executable, "-u", str(ROOT / "exercise_console_worker.py"), str(script), "exercise7_question"],
+                input=commands, capture_output=True, text=True, timeout=10,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            records = [json.loads(line.removeprefix("@@GENAI_RESULT@@")) for line in result.stdout.splitlines() if line.startswith("@@GENAI_RESULT@@")]
+            threads = [record["answer"]["thread_id"] for record in records if "thread_id" in record["answer"]]
+            self.assertEqual(len(threads), 2)
+            self.assertNotEqual(threads[0], threads[1])
+
+    def test_exercise7_pending_review_shows_decisions_and_disables_composer(self):
+        app = AppTest.from_file(str(ROOT / "streamlit_app.py")).run(timeout=20)
+        exercise = next(item for item in discover_exercises(ROOT) if item.directory.name == "exercise7")
+        app.radio[0].set_value(exercise).run(timeout=20)
+        script_key = str(exercise.scripts[0].resolve())
+        app.session_state["pending_exercise7_reviews"] = {
+            script_key: {
+                "type": "approve_sql",
+                "question": "Show a record",
+                "sql": "SELECT ticket_id FROM TICKETS",
+                "allowed_decisions": ["approve", "edit", "reject", "redirect"],
+            }
+        }
+        app.session_state["exercise7_review_ids"] = {script_key: "test-review"}
+        app.run(timeout=20)
+        self.assertFalse(app.exception)
+        labels = [button.label for button in app.button]
+        for label in ("Approve", "Edit & run", "Reject", "Redirect"):
+            self.assertIn(label, labels)
+        composer = next(item for item in app.text_input if item.label == "Question or text")
+        self.assertTrue(composer.disabled)
+        send_button = next(button for button in app.button if button.label == "Send")
+        self.assertTrue(send_button.disabled)
+
+    def test_exercise7_new_conversation_clears_previous_chat(self):
+        app = AppTest.from_file(str(ROOT / "streamlit_app.py")).run(timeout=20)
+        exercise = next(item for item in discover_exercises(ROOT) if item.directory.name == "exercise7")
+        app.radio[0].set_value(exercise).run(timeout=20)
+        script_key = str(exercise.scripts[0].resolve())
+        app.session_state["chat_messages_by_script"] = {
+            script_key: [{"role": "user", "content": "Previous question", "timestamp": "Today"}]
+        }
+        app.session_state["pending_exercise7_reviews"] = {
+            script_key: {"type": "approve_sql", "sql": "SELECT 1"}
+        }
+        app.run(timeout=20)
+        next(button for button in app.button if button.label == "New conversation").click().run(timeout=20)
+        self.assertEqual(app.session_state["chat_messages_by_script"][script_key], [])
+        self.assertNotIn(script_key, app.session_state["pending_exercise7_reviews"])
+
+    def test_exercise7_sql_approval_resumes_worker(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            exercise_dir = root / "exercise7"
+            exercise_dir.mkdir()
+            script = exercise_dir / "seventh_activity.py"
+            script.write_text("", encoding="utf-8")
+            write_exercise7_api_fixture(exercise_dir)
+            exercise = Exercise(exercise_dir, (script,))
+            with patch("exercise_runner.discover_exercises", return_value=[exercise]):
+                app = AppTest.from_file(str(ROOT / "streamlit_app.py"))
+                with patch.object(Path, "relative_to", return_value=Path("fixture/seventh_activity.py")):
+                    app.run(timeout=20)
+                    try:
+                        question_input = next(item for item in app.text_input if item.label == "Question or text")
+                        question_input.set_value("Question with human review")
+                        next(button for button in app.button if button.label == "Send").click().run(timeout=20)
+                        deadline = time.monotonic() + 10
+                        while time.monotonic() < deadline:
+                            app.run(timeout=20)
+                            if any(button.label == "Approve" for button in app.button):
+                                break
+                            time.sleep(0.05)
+                        self.assertTrue(any(button.label == "Approve" for button in app.button))
+                        next(button for button in app.button if button.label == "Approve").click().run(timeout=20)
+                        deadline = time.monotonic() + 10
+                        while time.monotonic() < deadline:
+                            app.run(timeout=20)
+                            review = app.session_state["pending_exercise7_reviews"].get(str(script.resolve()))
+                            if review and review.get("type") == "review_answer":
+                                break
+                            time.sleep(0.05)
+                        review = app.session_state["pending_exercise7_reviews"].get(str(script.resolve()))
+                        self.assertEqual(
+                            review["type"],
+                            "review_answer",
+                            f"Pending review={review!r}; worker output={app.session_state['process_run'].output()}",
+                        )
+                        self.assertTrue(any(button.label == "Accept" for button in app.button))
+                    finally:
+                        run = app.session_state.get("process_run")
+                        if run and run.active:
+                            run.cancel()
+
+    def test_exercise7_edit_does_not_ignore_redirect_instruction(self):
+        with tempfile.TemporaryDirectory() as directory:
+            exercise_dir = Path(directory) / "exercise7"
+            exercise_dir.mkdir()
+            script = exercise_dir / "seventh_activity.py"
+            script.write_text("", encoding="utf-8")
+            write_exercise7_api_fixture(exercise_dir)
+            exercise = Exercise(exercise_dir, (script,))
+            with patch("exercise_runner.discover_exercises", return_value=[exercise]):
+                app = AppTest.from_file(str(ROOT / "streamlit_app.py")).run(timeout=20)
+                try:
+                    next(item for item in app.text_input if item.label == "Question or text").set_value("How many tickets does Jane Doe have?")
+                    next(button for button in app.button if button.label == "Send").click().run(timeout=20)
+                    deadline = time.monotonic() + 10
+                    while time.monotonic() < deadline:
+                        app.run(timeout=20)
+                        if any(button.label == "Edit & run" for button in app.button):
+                            break
+                        time.sleep(0.05)
+                    next(item for item in app.text_input if item.label == "New instruction").set_value("Look for John Doe tickets")
+                    next(button for button in app.button if button.label == "Edit & run").click().run(timeout=20)
+                    self.assertTrue(any("use Redirect" in error.value for error in app.error))
+                    self.assertNotIn('"action": "resume"', app.session_state["process_run"].output())
+                    self.assertTrue(any(button.label == "Redirect" for button in app.button))
+                finally:
+                    run = app.session_state.get("process_run")
+                    if run and run.active:
+                        run.cancel()
 
 
 if __name__ == "__main__":

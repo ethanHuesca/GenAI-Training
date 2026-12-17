@@ -38,6 +38,10 @@ EXERCISE_GUIDES = {
         "Route questions to a read-only mock SQLite database (tickets, employees, projects, clients, and skill certifications) or the Exercise 3 IT knowledge index. Only seeded business records and indexed IT articles are available, not live company data.",
         "Ask: How many open tickets does Project Phoenix have? Or: Which employee has the most open tickets? Or: What is the most urgent ticket?",
     ),
+    "exercise7": (
+        "Use tools for the supervised SQL and knowledge workflow. Database queries pause for human approval, editing, rejection, or redirection, and answers pause for acceptance or revision.",
+        "Ask: Which employee has the most open tickets? Or: How do I set up company email on my phone?",
+    ),
 }
 EXERCISE_HANDLERS = {
     "exercise1": "generate_summary",
@@ -46,6 +50,7 @@ EXERCISE_HANDLERS = {
     "exercise4": "answer_question_with_context",
     "exercise5": "answer_question",
     "exercise6": "exercise6_question",
+    "exercise7": "exercise7_question",
 }
 TITLES = {
     "exercise1": "Text summaries",
@@ -54,6 +59,7 @@ TITLES = {
     "exercise4": "Multi-format retrieval",
     "exercise5": "Tools & structured output",
     "exercise6": "Database & RAG workflow",
+    "exercise7": "Supervised SQL & RAG workflow",
 }
 
 st.set_page_config(page_title="Exercise Console", page_icon=":material/terminal:", layout="wide", initial_sidebar_state="expanded")
@@ -211,6 +217,9 @@ def console() -> None:
     chat_sessions = st.session_state.setdefault("chat_messages_by_script", {})
     chat_messages = chat_sessions.setdefault(script_key, [])
     rendered_results = st.session_state.setdefault("rendered_chat_results", {})
+    pending_reviews = st.session_state.setdefault("pending_exercise7_reviews", {})
+    review_ids = st.session_state.setdefault("exercise7_review_ids", {})
+    waiting_reviews = st.session_state.setdefault("exercise7_waiting_for_review_result", {})
     run_id = st.session_state.get("run_id")
     if run and run_id and st.session_state.get("run_script") == script_key:
         seen_count = rendered_results.get(run_id, 0)
@@ -221,16 +230,139 @@ def console() -> None:
                 timestamp = datetime.fromisoformat(raw_timestamp).astimezone().strftime("%m/%d/%Y %I:%M %p")
             except (TypeError, ValueError):
                 timestamp = datetime.now().astimezone().strftime("%m/%d/%Y %I:%M %p")
-            chat_messages.append({"role": "assistant", "content": record.get("answer", ""), "timestamp": timestamp})
+            answer = record.get("answer", "")
+            if exercise_key == "exercise7" and isinstance(answer, dict):
+                if answer.get("status") == "interrupted":
+                    pending_reviews[script_key] = answer.get("interrupt", {})
+                    review_ids[script_key] = str(uuid4())
+                    waiting_reviews[script_key] = False
+                elif answer.get("status") == "completed":
+                    final_response = answer.get("final_response", "")
+                    if final_response:
+                        chat_messages.append({"role": "assistant", "content": final_response, "timestamp": timestamp})
+                    pending_reviews.pop(script_key, None)
+                    waiting_reviews[script_key] = False
+                elif answer.get("status") == "error":
+                    st.session_state["exercise7_error"] = str(answer.get("error", "Request failed."))
+                    waiting_reviews[script_key] = False
+                elif answer.get("status") == "reset":
+                    waiting_reviews[script_key] = False
+            else:
+                chat_messages.append({"role": "assistant", "content": answer, "timestamp": timestamp})
         rendered_results[run_id] = len(records)
 
+    if exercise_key == "exercise7" and run and not active and st.session_state.get("run_script") == script_key:
+        pending_reviews.pop(script_key, None)
+        waiting_reviews[script_key] = False
+    pending_review = pending_reviews.get(script_key) if exercise_key == "exercise7" else None
+    review_blocked = bool(pending_review) or waiting_reviews.get(script_key, False)
+    review = pending_review if not waiting_reviews.get(script_key, False) else None
+    review_decision = None
     st.subheader("Conversation", anchor=False)
-    with st.container(height=355, border=True):
+    if exercise_key == "exercise7":
+        if st.button("New conversation", icon=":material/add_comment:", disabled=waiting_reviews.get(script_key, False)):
+            if active and st.session_state.get("run_script") != script_key:
+                st.error("Stop the current exercise session before starting a new conversation.")
+            else:
+                if active:
+                    run.send(json.dumps({"action": "new_conversation"}))
+                    waiting_reviews[script_key] = True
+                chat_messages.clear()
+                pending_reviews.pop(script_key, None)
+                st.session_state.pop("exercise7_error", None)
+                st.rerun()
+        if st.session_state.get("exercise7_error"):
+            st.error(st.session_state["exercise7_error"])
+    with st.container(height=355, border=True, autoscroll=True):
         if chat_messages:
             for message in chat_messages:
                 render_chat_message(message["role"], message["content"], message["timestamp"])
         else:
             st.caption("Your conversation with this exercise will appear here.")
+
+        if review and review.get("type") == "approve_sql":
+            st.markdown("#### Review SQL")
+            st.caption("The database will not run this query until you choose an action.")
+            st.caption("Edit & run uses the SQL query field; for a plain-language change, enter a new instruction and choose Redirect.")
+            if review.get("validation_error"):
+                st.error(str(review["validation_error"]))
+                st.caption("To describe a change in plain language, use New instruction and Redirect.")
+            review_id = review_ids.get(script_key, "sql-review")
+            with st.form(f"exercise7_sql_review_{review_id}"):
+                edited_sql = st.text_area(
+                    "SQL query",
+                    value=str(review.get("sql", "")),
+                    height=120,
+                    key=f"exercise7_sql_value_{review_id}",
+                )
+                rejection_reason = st.text_input(
+                    "Reason for rejection",
+                    key=f"exercise7_rejection_reason_{review_id}",
+                    placeholder="Optional explanation",
+                )
+                redirect_instruction = st.text_input(
+                    "New instruction",
+                    key=f"exercise7_redirect_instruction_{review_id}",
+                    placeholder="Describe what the agent should look up instead",
+                )
+                approve_column, edit_column, reject_column, redirect_column = st.columns(4)
+                approve_clicked = approve_column.form_submit_button("Approve", type="primary", use_container_width=True)
+                edit_clicked = edit_column.form_submit_button("Edit & run", use_container_width=True)
+                reject_clicked = reject_column.form_submit_button("Reject", use_container_width=True)
+                redirect_clicked = redirect_column.form_submit_button("Redirect", use_container_width=True)
+            if approve_clicked:
+                review_decision = {"decision": "approve"}
+            elif edit_clicked:
+                review_decision = {"decision": "edit", "sql": edited_sql}
+            elif reject_clicked:
+                review_decision = {"decision": "reject", "reason": rejection_reason}
+            elif redirect_clicked:
+                review_decision = {"decision": "redirect", "instruction": redirect_instruction}
+        elif review and review.get("type") == "review_answer":
+            st.markdown("#### Review answer")
+            st.info(str(review.get("draft_answer", "")))
+            review_id = review_ids.get(script_key, "answer-review")
+            with st.form(f"exercise7_answer_review_{review_id}"):
+                revision_feedback = st.text_input(
+                    "Revision feedback",
+                    key=f"exercise7_revision_feedback_{review_id}",
+                    placeholder="How should the answer change?",
+                )
+                accept_column, revise_column = st.columns(2)
+                accept_clicked = accept_column.form_submit_button("Accept", type="primary", use_container_width=True)
+                revise_clicked = revise_column.form_submit_button("Revise", use_container_width=True)
+            if accept_clicked:
+                review_decision = {"decision": "accept"}
+            elif revise_clicked:
+                review_decision = {"decision": "revise", "feedback": revision_feedback}
+
+    if review_decision is not None:
+        try:
+            run = current_run()
+            if run is None or not run.active or st.session_state.get("run_script") != script_key:
+                st.error("The Exercise 7 session is no longer active. Start a new conversation and try again.")
+            elif review_decision.get("decision") == "edit" and redirect_instruction.strip():
+                st.error("For a plain-language instruction, use Redirect. Edit & run executes only the SQL query.")
+            elif review_decision.get("decision") == "redirect" and not review_decision.get("instruction", "").strip():
+                st.error("Enter a new instruction before redirecting the workflow.")
+            elif review_decision.get("decision") == "revise" and not review_decision.get("feedback", "").strip():
+                st.error("Enter revision feedback before requesting a rewrite.")
+            else:
+                decision_name = review_decision["decision"]
+                run.send(json.dumps({"action": "resume", "decision": review_decision}, ensure_ascii=False))
+                st.session_state.pop("exercise7_error", None)
+                if decision_name in {"reject", "redirect", "revise"}:
+                    detail = review_decision.get("reason") or review_decision.get("instruction") or review_decision.get("feedback")
+                    if detail:
+                        chat_messages.append({
+                            "role": "user",
+                            "content": f"{decision_name.title()}: {detail}",
+                            "timestamp": datetime.now().astimezone().strftime("%m/%d/%Y %I:%M %p"),
+                        })
+                waiting_reviews[script_key] = True
+                st.rerun()
+        except (OSError, ValueError, RuntimeError) as error:
+            st.error(f"Could not resume Exercise 7: {error}")
 
     with st.container(border=True):
         if build_index and not run:
@@ -244,6 +376,7 @@ def console() -> None:
                 placeholder=guide[1],
                 label_visibility="collapsed",
                 key=question_key,
+                disabled=review_blocked,
             )
             _, _, _, send_column = st.columns([1, 1, 1, 0.6])
             with send_column:
@@ -252,6 +385,7 @@ def console() -> None:
                     icon=":material/send:",
                     type="primary",
                     use_container_width=True,
+                    disabled=review_blocked,
                     on_click=capture_and_clear_question,
                     args=(question_key,),
                 )
@@ -289,6 +423,9 @@ def console() -> None:
                         st.session_state.completion_refreshed = False
                     payload = json.dumps({"question": question}, ensure_ascii=False) if st.session_state.get("question_mode", bool(handler)) else question
                     run.send(payload)
+                    if exercise_key == "exercise7":
+                        waiting_reviews[script_key] = True
+                        st.session_state.pop("exercise7_error", None)
                     chat_messages.append({
                         "role": "user",
                         "content": question,
